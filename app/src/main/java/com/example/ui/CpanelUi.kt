@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.cpanel.*
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.roundToInt
@@ -2104,6 +2107,7 @@ fun WebsiteBuilderScreen(
 
         var selectedTemplateToInstall by remember { mutableStateOf<Pair<Triple<String, String, String>, List<String>>?>(null) }
         var targetWebSiteToOverWrite by remember { mutableStateOf<CPanelWebSite?>(null) }
+        var activePaymentItem by remember { mutableStateOf<Triple<String, String, Double>?>(null) }
 
         Column(
             modifier = Modifier
@@ -2276,6 +2280,16 @@ fun WebsiteBuilderScreen(
                                             Text(feat, color = Color.White, fontSize = 9.sp)
                                         }
                                     }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { activePaymentItem = Triple("Asas Starter", "Pelan Pembangunan Web", 200.0) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth().height(32.dp),
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text("Tempah & Bayar", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
 
@@ -2319,6 +2333,16 @@ fun WebsiteBuilderScreen(
                                             Text(feat, color = Color.White, fontSize = 9.sp)
                                         }
                                     }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { activePaymentItem = Triple("SME Biz Pro", "Pelan Pembangunan Web", 720.0) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth().height(32.dp),
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text("Tempah & Bayar", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
 
@@ -2348,6 +2372,16 @@ fun WebsiteBuilderScreen(
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(feat, color = Color.White, fontSize = 9.sp)
                                         }
+                                    }
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { activePaymentItem = Triple("E-Shop Enterprise", "Pelan Pembangunan Web", 2370.0) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth().height(32.dp),
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text("Tempah & Bayar", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -2501,8 +2535,27 @@ fun WebsiteBuilderScreen(
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val price = if (planInfo.contains("200")) 200.0 else if (planInfo.contains("720")) 720.0 else 2370.0
+                                            activePaymentItem = Triple(name, planInfo, price)
+                                        },
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = themeColor),
+                                        border = BorderStroke(1.dp, themeColor),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(Icons.Default.ShoppingCart, "Order", tint = themeColor, modifier = Modifier.size(12.dp))
+                                            Text("Tempah & Bayar", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = themeColor)
+                                        }
+                                    }
+
                                     Button(
                                         onClick = { selectedTemplateToInstall = itemPair },
                                         colors = ButtonDefaults.buttonColors(containerColor = themeColor),
@@ -2513,7 +2566,7 @@ fun WebsiteBuilderScreen(
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Icon(Icons.Default.Create, "Pasang", tint = Color.White, modifier = Modifier.size(12.dp))
-                                            Text("Pasang Reka Bentuk Semasa", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            Text("Pasang Reka Bentuk", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -2694,6 +2747,418 @@ fun WebsiteBuilderScreen(
                                 )
                             ) {
                                 Text("Sahkan Pemasangan", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (activePaymentItem != null) {
+            val (itemName, itemTier, itemCost) = activePaymentItem!!
+            var selectedChannel by remember { mutableStateOf("Maybank") }
+            var accountIdInput by remember { mutableStateOf("") }
+            var phoneInput by remember { mutableStateOf("") }
+            var paymentStage by remember { mutableStateOf(0) } // 0 = checkout details, 1 = loading, 2 = success receipt
+            var loadingStatusText by remember { mutableStateOf("Menghubungkan ke gerbang pembayaran selamat...") }
+            val context = LocalContext.current
+
+            LaunchedEffect(paymentStage) {
+                if (paymentStage == 1) {
+                    kotlinx.coroutines.delay(800)
+                    loadingStatusText = "Mengesahkan maklumat akaun $selectedChannel..."
+                    kotlinx.coroutines.delay(800)
+                    loadingStatusText = "Memproses pindahan RM ${String.format(Locale.ROOT, "%.2f", itemCost)}..."
+                    kotlinx.coroutines.delay(800)
+                    loadingStatusText = "Transaksi diluluskan! Menjana bil digital..."
+                    kotlinx.coroutines.delay(600)
+                    paymentStage = 2
+                }
+            }
+
+            Dialog(onDismissRequest = { activePaymentItem = null }) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CardSlate),
+                    border = BorderStroke(1.dp, LightGridLine),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp)
+                        .wrapContentHeight(),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Title Bar
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.Payment, "Payment", tint = AccentCyan, modifier = Modifier.size(20.dp))
+                                Text(
+                                    text = if (paymentStage == 2) "Resit Pembayaran Digital" else "Gerbang Pembayaran Selamat FPX",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            IconButton(onClick = { activePaymentItem = null }) {
+                                Icon(Icons.Default.Close, "Close", tint = Color.Gray, modifier = Modifier.size(20.dp))
+                            }
+                        }
+
+                        HorizontalDivider(color = LightGridLine)
+
+                        if (paymentStage == 0) {
+                            // STAGE 0: Enter Details & Select Payment Channel
+                            Text("Butiran Tempahan Laman Web:", color = Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(itemName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(itemTier, color = AccentCyan, fontSize = 10.sp)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Jumlah Perlu Bayar: RM ${String.format(Locale.ROOT, "%.2f", itemCost)}",
+                                        color = TerminalGreen,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+
+                            // Payment channels selection
+                            Text("Pilih Saluran Pembayaran Online:", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+
+                            // Maybank, CIMB
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("Maybank", "CIMB").forEach { channelName ->
+                                    val isSel = selectedChannel == channelName
+                                    val brandColor = if (channelName == "Maybank") Color(0xFFFFB300) else Color(0xFF991B1B)
+                                    val highlightColor = if (channelName == "Maybank") Color.Black else Color.White
+                                    
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isSel) brandColor else Color(0xFF222126),
+                                            contentColor = if (isSel) highlightColor else Color.LightGray
+                                        ),
+                                        border = BorderStroke(1.dp, if (isSel) Color.White else LightGridLine),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(38.dp)
+                                            .clickable { selectedChannel = channelName }
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = if (channelName == "Maybank") "Maybank2U" else "CIMB Clicks",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // RHB, Public Bank
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("RHB", "Public Bank").forEach { channelName ->
+                                    val isSel = selectedChannel == channelName
+                                    val brandColor = if (channelName == "RHB") Color(0xFF1E3A8A) else Color(0xFFDC2626)
+                                    val highlightColor = Color.White
+                                    
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isSel) brandColor else Color(0xFF222126),
+                                            contentColor = if (isSel) highlightColor else Color.LightGray
+                                        ),
+                                        border = BorderStroke(1.dp, if (isSel) Color.White else LightGridLine),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(38.dp)
+                                            .clickable { selectedChannel = channelName }
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = channelName,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // E-Wallets: Touch 'n Go, Shopee Pay
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("Touch 'n Go", "Shopee Pay").forEach { channelName ->
+                                    val isSel = selectedChannel == channelName
+                                    val brandColor = if (channelName == "Touch 'n Go") Color(0xFF1E40AF) else Color(0xFFEA580C)
+                                    val highlightColor = Color.White
+                                    
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isSel) brandColor else Color(0xFF222126),
+                                            contentColor = if (isSel) highlightColor else Color.LightGray
+                                        ),
+                                        border = BorderStroke(1.dp, if (isSel) Color.White else LightGridLine),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(38.dp)
+                                            .clickable { selectedChannel = channelName }
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = channelName,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Google Pay
+                            val isGooglePaySel = selectedChannel == "Google Pay"
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isGooglePaySel) Color(0xFF475569) else Color(0xFF222126),
+                                    contentColor = if (isGooglePaySel) Color.White else Color.LightGray
+                                ),
+                                border = BorderStroke(1.dp, if (isGooglePaySel) Color.White else LightGridLine),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp)
+                                    .clickable { selectedChannel = "Google Pay" }
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Google Pay",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            // Input details based on selected channel
+                            if (selectedChannel in listOf("Maybank", "CIMB", "RHB", "Public Bank")) {
+                                OutlinedTextField(
+                                    value = accountIdInput,
+                                    onValueChange = { accountIdInput = it },
+                                    label = { Text("ID Pengguna FPX perbankan", color = Color.Gray) },
+                                    singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = AccentCyan,
+                                        unfocusedBorderColor = LightGridLine,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                                )
+                            } else if (selectedChannel in listOf("Touch 'n Go", "Shopee Pay")) {
+                                OutlinedTextField(
+                                    value = phoneInput,
+                                    onValueChange = { phoneInput = it },
+                                    label = { Text("Nombor Telefon Bimbit (eWallet ID)", color = Color.Gray) },
+                                    singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = AccentCyan,
+                                        unfocusedBorderColor = LightGridLine,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                                )
+                            } else {
+                                OutlinedTextField(
+                                    value = accountIdInput,
+                                    onValueChange = { accountIdInput = it },
+                                    label = { Text("Alamat Emel Google Pay", color = Color.Gray) },
+                                    singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = AccentCyan,
+                                        unfocusedBorderColor = LightGridLine,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            // Confirm & proceed
+                            Button(
+                                onClick = { paymentStage = 1 },
+                                colors = ButtonDefaults.buttonColors(containerColor = TerminalGreen),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth().height(42.dp),
+                                enabled = (selectedChannel in listOf("Maybank", "CIMB", "RHB", "Public Bank") && accountIdInput.isNotBlank()) ||
+                                          (selectedChannel in listOf("Touch 'n Go", "Shopee Pay") && phoneInput.isNotBlank()) ||
+                                          (selectedChannel == "Google Pay" && accountIdInput.isNotBlank())
+                            ) {
+                                Text("Sahkan & Bayar RM ${String.format(Locale.ROOT, "%.2f", itemCost)}", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+
+                        } else if (paymentStage == 1) {
+                            // STAGE 1: LOADING SPINNER
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    color = AccentCyan,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                                Text(
+                                    text = loadingStatusText,
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                            }
+                        } else {
+                            // STAGE 2: DIGITAL RECEIPT WITH IN-APP TRIGGERS
+                            val receiptNo = remember { "FPX-${System.currentTimeMillis().toString().takeLast(8)}" }
+                            val dateString = remember {
+                                SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.getDefault()).format(Date())
+                            }
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = "Success",
+                                        tint = TerminalGreen,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("PEMBAYARAN DILULUSKAN!", color = TerminalGreen, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("Projek anda kini sedia diproses segera", color = Color.Gray, fontSize = 10.sp)
+                                }
+
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Untuk Item:", color = Color.Gray, fontSize = 10.sp)
+                                            Text(itemName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Kaedah Bayaran:", color = Color.Gray, fontSize = 10.sp)
+                                            Text(selectedChannel, color = Color.White, fontSize = 10.sp)
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("No Rujukan FPX:", color = Color.Gray, fontSize = 10.sp)
+                                            Text(receiptNo, color = AccentCyan, fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Tarikh & Waktu:", color = Color.Gray, fontSize = 10.sp)
+                                            Text(dateString, color = Color.White, fontSize = 10.sp)
+                                        }
+                                        HorizontalDivider(color = LightGridLine, modifier = Modifier.padding(vertical = 4.dp))
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("Jumlah Bayaran:", color = Color.Gray, fontSize = 10.sp)
+                                            Text("RM ${String.format(Locale.ROOT, "%.2f", itemCost)}", color = TerminalGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "Sila klik butang di bawah untuk menghantar resit pembayaran terus kepada wakil kami di WhatsApp atau Emel:",
+                                    color = Color.LightGray,
+                                    fontSize = 10.sp
+                                )
+
+                                HorizontalDivider(color = LightGridLine)
+
+                                // ACTION BUTTONS
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val textMsg = "Salam admin%2C saya telah membuat pembayaran sebanyak RM${String.format(Locale.ROOT, "%.2f", itemCost)} untuk pelan *${itemName}* melalui *${selectedChannel}* (Ref: ${receiptNo}). Sila sahkan tempahan saya segera!"
+                                            val waUrl = "https://wa.me/60116872810?text=$textMsg"
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(waUrl))
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "Membuka WhatsApp ke +60116872810...", Toast.LENGTH_LONG).show()
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.Phone, "WhatsApp", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Text("Hantar Resit ke WhatsApp (+60116872810)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    }
+                                }
+
+                                Button(
+                                    onClick = {
+                                        try {
+                                            val subject = Uri.encode("Sahkan Tempahan Web: $itemName")
+                                            val body = Uri.encode("Salam Admin,\n\nSaya telah membuat pembayaran sebanyak RM${String.format(Locale.ROOT, "%.2f", itemCost)} untuk pelan $itemName melalui $selectedChannel (Rujukan: $receiptNo).\n\nSila bantu pasangkan sistem saya segera.\n\nTerima kasih!")
+                                            val mailto = "mailto:nikrazif@nasadef.com.my?subject=$subject&body=$body"
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(mailto))
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            Toast.makeText(context, "Meneruskan emel ke nikrazif@nasadef.com.my...", Toast.LENGTH_LONG).show()
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEA4335)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(Icons.Default.Email, "Email", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Text("Hantar Resit ke nikrazif@nasadef.com.my", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                    }
+                                }
                             }
                         }
                     }

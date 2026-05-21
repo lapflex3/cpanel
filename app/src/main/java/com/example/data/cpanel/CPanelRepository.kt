@@ -325,7 +325,7 @@ class CPanelRepository(private val dao: CPanelDao) {
             dao.insertFirewallRule(CPanelFirewallRule(ipAddress = "8.8.8.8", action = "ALLOW", description = "DNS whitelisted Google servers"))
 
             // Seed App Users & Roles (Management System)
-            dao.insertUser(CPanelUser(username = "razif_admin", email = "laptoprazif@gmail.com", role = "Admin", privilegesJson = "read_files,edit_files,manage_db,create_dns,manage_ssl,git_deploy,full_access"))
+            dao.insertUser(CPanelUser(username = "razif_admin", email = "nikrazif@nasadef.com.my", role = "Admin", privilegesJson = "read_files,edit_files,manage_db,create_dns,manage_ssl,git_deploy,full_access"))
             dao.insertUser(CPanelUser(username = "kamal_web", email = "kamal@portfolio.net", role = "Webmaster", privilegesJson = "read_files,edit_files,git_deploy,manage_ssl"))
             dao.insertUser(CPanelUser(username = "salman_db", email = "salman@kedai.com", role = "Database Manager", privilegesJson = "manage_db"))
             dao.insertUser(CPanelUser(username = "guest_monitor", email = "guest@utama.com", role = "Guest", privilegesJson = "read_files"))
@@ -338,7 +338,7 @@ class CPanelRepository(private val dao: CPanelDao) {
             dao.insertMonitoringConfig(CPanelMonitoringConfig(
                 cpuThreshold = 80,
                 ramThreshold = 85,
-                notificationEmail = "laptoprazif@gmail.com",
+                notificationEmail = "nikrazif@nasadef.com.my",
                 channelWebmail = true,
                 channelTelegram = false,
                 channelSms = false,
