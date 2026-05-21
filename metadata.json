@@ -1,0 +1,6 @@
+{
+  "name": "cPanel Admin",
+  "description": "Platform kawalan mudah alih untuk mengurus website, database, files, dns, email, dan deployment",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
